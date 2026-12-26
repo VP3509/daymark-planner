@@ -1,0 +1,231 @@
+/* ============================================================
+   Daymark — Responsive refinements
+   ============================================================ */
+@media (max-width: 1420px) {
+  .schedule-layout { grid-template-columns: minmax(0, 1fr); }
+  .schedule-layout .side-stack { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+}
+
+@media (max-width: 1300px) {
+  .main { padding: 32px 28px 52px; }
+}
+
+@media (max-width: 1180px) {
+  .app-shell { grid-template-columns: minmax(0, 1fr); }
+  .sidebar { display: none; }
+  .mobile-bar { display: flex; }
+  .mobile-nav { display: flex; }
+  .main { padding: 28px max(28px, env(safe-area-inset-right, 0px)) calc(120px + env(safe-area-inset-bottom, 0px)) max(28px, env(safe-area-inset-left, 0px)); }
+  .toast-root { bottom: calc(98px + env(safe-area-inset-bottom, 0px)); }
+}
+
+@media (max-width: 1024px) {
+  .tasks-layout, .reflect-layout { grid-template-columns: minmax(0, 1fr); }
+  .tasks-layout .side-stack { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .reflect-layout .side-stack { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .journal-card { min-height: 540px; }
+}
+
+@media (max-width: 860px) {
+  .dash-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-areas:
+      "pulse pulse pulse pulse pulse pulse"
+      "next next next timer timer timer"
+      "flow flow flow flow flow flow"
+      "task task task task task task"
+      "habit habit habit habit habit habit"
+      "reflect reflect reflect reflect reflect reflect";
+  }
+  .flow-card, .tasks-today-card, .habits-card, .reflect-mini { min-height: 0; }
+  .flow-card .quick-add { margin-top: 16px; }
+  .pulse-card { min-height: 320px; }
+  .nextup-card { min-height: 194px; }
+  .timer-card { min-height: 194px; }
+  .habits-hero { grid-template-columns: minmax(0, 1fr); gap: 22px; }
+  .week-bars-wrap { padding-left: 0; }
+  .week-bars { height: 128px; }
+  .week-bar-track { height: 86px; }
+}
+
+@media (max-width: 700px) {
+  .main { padding: 22px max(18px, env(safe-area-inset-right, 0px)) calc(118px + env(safe-area-inset-bottom, 0px)) max(18px, env(safe-area-inset-left, 0px)); }
+  .page-head { flex-direction: column; align-items: stretch; gap: 16px; margin-bottom: 22px; }
+  .page-head-copy { max-width: 100%; }
+  .page-title { font-size: clamp(38px, 10.5vw, 48px); margin-top: 10px; }
+  .page-sub { font-size: 13px; margin-top: 10px; max-width: none; }
+  .head-actions { width: 100%; }
+  .head-actions .search-trigger { flex: 1; justify-content: center; }
+  .head-actions .search-trigger .kbd { display: none; }
+  .head-actions .btn { flex: 1; }
+  .card { border-radius: 26px; padding: 22px; }
+  .habits-grid { grid-template-columns: minmax(0, 1fr); }
+  .schedule-layout .side-stack, .tasks-layout .side-stack, .reflect-layout .side-stack { grid-template-columns: minmax(0, 1fr); }
+  .cal-toolbar { padding: 16px 16px 14px; }
+  .cal-month { font-size: 23px; }
+  .cal-legend { padding: 12px 16px; }
+  .cal-legend .cal-hint { display: none; }
+  .cal-legend .cal-hint.cal-hint--touch { display: inline-flex; }
+  .board-toolbar { padding: 16px 14px 12px; }
+  .board-tools { width: 100%; }
+  .board-search { flex: 1; }
+  .board-search input { width: 100%; }
+  .board-body { padding: 6px 8px 14px; }
+  .board-foot { padding: 12px 16px 14px; }
+  .journal-card { padding: 22px 18px; min-height: 0; }
+  .journal-textarea { min-height: 210px; padding: 18px; font-size: 20px; }
+  .reflect-mini { min-height: 0; }
+}
+
+@media (max-width: 620px) {
+  .dash-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "pulse" "next" "timer" "flow" "task" "habit" "reflect";
+    gap: 14px;
+  }
+  .pulse-card { flex-direction: column-reverse; align-items: stretch; gap: 14px; padding: 24px 22px 22px; min-height: 0; }
+  .pulse-card::after { display: none; }
+  .pulse-input { font-size: 30px; }
+  .pulse-focus-label { margin-top: 14px; }
+  .pulse-ring-wrap { width: 100%; flex-direction: row; gap: 14px; justify-content: flex-start; align-self: auto; }
+  .pulse-ring { width: 96px; height: 96px; flex: none; }
+  .pulse-ring .ring-track, .pulse-ring .ring-value { stroke-width: 9; }
+  .ring-center { position: static; transform: none; text-align: left; }
+  .ring-pct { font-size: 34px; }
+  .ring-pct sup { font-size: 12px; }
+  .ring-lbl { margin-top: 2px; font-size: 8.5px; }
+  .ring-note { margin-top: 0; text-align: left; font-size: 12px; max-width: 160px; }
+  .pulse-stats { padding-top: 20px; }
+  .pulse-stat { padding-right: 14px; margin-right: 14px; flex: 1; }
+  .pulse-stat-num { font-size: 23px; }
+  .pulse-stat-lbl { font-size: 8.5px; letter-spacing: 0.09em; }
+  .nextup-card { min-height: 184px; padding: 20px 20px 18px; }
+  .timer-card { min-height: 132px; padding: 17px 20px; }
+  .card { padding: 20px; }
+  .card-head { margin-bottom: 14px; }
+  .habit-row { flex-wrap: wrap; gap: 9px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+  .habit-row:last-child { padding-bottom: 0; border-bottom: 0; }
+  .habit-row .habit-week { width: 100%; justify-content: space-between; padding-left: 0; }
+  .habit-row .day-btn { width: 37px; height: 37px; font-size: 12px; }
+  .habit-row .habit-day { flex: 1; }
+  .habit-card-week { padding: 12px 10px 10px; }
+  .habit-card-week .day-btn { width: 36px; height: 36px; }
+  .habits-hero { padding: 24px 22px; }
+  .habits-hero-stats { flex-wrap: wrap; gap: 16px 0; }
+  .hero-stat { padding-right: 18px; margin-right: 18px; }
+  .hero-stat strong { font-size: 28px; }
+  .week-bars { gap: 5px; height: 118px; }
+  .week-bar-track { height: 78px; }
+  .tasks-card-foot { flex-direction: column; align-items: flex-start; gap: 6px; }
+  .task-row .row-del { opacity: 1; }
+  .task-actions { opacity: 1; }
+  .cal-toolbar-left { width: 100%; justify-content: space-between; }
+  .cal-toolbar .btn { width: 100%; }
+  .cal-month small { display: inline; margin-left: 6px; }
+  .mood-btn { padding: 0 9px 0 7px; font-size: 10.5px; }
+  .reflect-mini-head { margin-bottom: 12px; }
+
+  /* Modals become sheets */
+  .modal-backdrop { align-items: flex-end; padding: 0; }
+  .modal { width: 100%; max-height: 92vh; max-height: 92dvh; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; border-radius: 28px 28px 0 0; padding: 22px max(20px, env(safe-area-inset-right, 0px)) calc(20px + env(safe-area-inset-bottom, 0px)) max(20px, env(safe-area-inset-left, 0px)); animation: sheetIn 0.36s var(--ease) both; }
+  .modal-title { font-size: 31px; }
+  .modal-head { margin-bottom: 18px; }
+  .palette-backdrop { padding: 8vh 12px 12px; }
+  .palette { border-radius: 22px; }
+  .palette-foot { padding: 10px 16px; }
+  .palette-foot span:last-child { display: none; }
+}
+
+@media (max-width: 480px) {
+  .main { padding: 18px max(14px, env(safe-area-inset-right, 0px)) calc(114px + env(safe-area-inset-bottom, 0px)) max(14px, env(safe-area-inset-left, 0px)); }
+  .mobile-bar { padding: env(safe-area-inset-top, 0px) max(16px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px)); }
+  .page-title { font-size: clamp(34px, 10.2vw, 38px); }
+  .eyebrow { font-size: 10px; letter-spacing: 0.13em; }
+  .head-actions { gap: 6px; }
+  .btn { padding: 0 15px; }
+  .search-trigger { flex: 0 0 auto !important; width: 44px; padding: 0 !important; }
+  .head-actions .search-trigger .label { display: none; }
+  .head-actions .btn { flex: 1; }
+  .form-grid { grid-template-columns: minmax(0, 1fr); }
+  .settings-row { align-items: flex-start; flex-direction: column; gap: 8px; }
+  .shortcut-list { grid-template-columns: minmax(0, 1fr); }
+  .modal-actions .btn { flex: 1; }
+  .modal-actions .spacer { display: none; }
+  .modal-actions .btn-danger { flex: 0 0 auto; }
+  .habit-card { padding: 20px 18px 18px; }
+  .habit-card-week { padding: 11px 7px 9px; }
+  .habit-card-week .day-btn { width: 36px; height: 36px; }
+  .week-bar-pct { font-size: 8px; }
+  .week-bar-letter { font-size: 8.5px; }
+  .agenda-card, .balance-card, .mood-week-card, .past-card, .areas-card, .momentum-card { padding: 20px; }
+  .past-card { padding: 20px 8px 8px; }
+  .past-card .card-head { padding: 0 8px; }
+  .journal-prompt { font-size: 30px; }
+  .journal-textarea { font-size: 19px; }
+  .timer-display { font-size: 38px; }
+  .week-day-head .dom { width: 30px; height: 30px; font-size: 13.5px; }
+  .cal-month { font-size: 21px; }
+}
+
+/* ============================================================
+   Touch & iOS refinements (app-like feel on phones and tablets)
+   ============================================================ */
+@media (hover: none) {
+  /* Avoid "stuck" hover lifts after a tap on touch screens */
+  .btn:hover, .icon-btn:hover, .chip-radio:hover span, .icon-radio:hover span,
+  .color-radio:hover > span, .mood-btn:hover, .quick-add button:hover { transform: none; }
+}
+
+@media (max-width: 860px) {
+  /* iOS zooms the page when a focused field is under 16px — keep every field at 16px+ */
+  .input, .textarea, .select, .select-pill, .board-search input, .quick-add input, .reflect-textarea { font-size: 16px; }
+  .input--title { font-size: 17px; }
+
+  /* Roomier touch targets */
+  .quick-add { padding: 5px 5px 5px 16px; }
+  .quick-add input { height: 38px; }
+  .quick-add button { width: 38px; height: 38px; }
+  .quick-add button .icon { width: 17px; height: 17px; }
+  .filter-tab { height: 38px; padding: 0 13px; }
+  .board-search { height: 42px; }
+  .select-pill { height: 42px; padding-right: 32px; background-position: right 13px center; }
+  .icon-btn--sm { width: 38px; height: 38px; }
+  .icon-btn--sm .icon { width: 16px; height: 16px; }
+  .chip-radio span { height: 40px; padding: 0 14px; font-size: 12.5px; }
+  .chip-radio--prio span { height: 38px; }
+  .icon-radio span { width: 44px; height: 44px; }
+  .color-radio > span { width: 38px; height: 38px; }
+  .mood-btn { height: 36px; padding: 0 11px 0 9px; font-size: 11.5px; }
+  .palette-item { padding: 10px 11px; }
+  .palette-item-enter { display: none; }
+  .modal-close { width: 40px; height: 40px; }
+  .link-btn { padding: 6px 0; }
+}
+
+@media (max-width: 700px) {
+  .task-row .row-del { width: 38px; height: 38px; }
+  .task-row .row-del .icon { width: 16px; height: 16px; }
+}
+
+@media (max-width: 620px) {
+  .hero-stat { padding-right: 14px; margin-right: 14px; }
+}
+
+@media (max-width: 360px) {
+  .habit-row .habit-week { gap: 3px; }
+  .habit-row .day-btn { width: 32px; height: 32px; font-size: 11px; }
+  .habit-card-week { padding-left: 4px; padding-right: 4px; }
+  .habit-week { gap: 3px; }
+  .habit-card-week .day-btn { width: 32px; height: 32px; }
+  .filter-tab { padding: 0 9px; }
+}
+
+/* Home-screen (standalone) mode: a little extra polish when no browser chrome is around */
+@media (display-mode: standalone) {
+  .mobile-bar { background: rgba(242, 238, 229, 0.92); }
+}
+
+@keyframes sheetIn {
+  from { opacity: 0; transform: translateY(40px); }
+  to { opacity: 1; transform: translateY(0); }
+}
