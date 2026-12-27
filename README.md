@@ -14,8 +14,8 @@ Daymark runs full screen and works offline after the first load. All planner dat
 
 ## Task reminders
 
-Open **Settings → Reminders → Set up** to create an Apple Calendar (`.ics`) file.
-It can include:
+Tap the **bell icon** at the top of the app (or open **Settings → Reminders → Set up**)
+to create an Apple Calendar (`.ics`) file. It can include:
 
 - a daily summary notification at a chosen time listing that day's pending tasks
 - a reminder before or at each timed task (default: 10 minutes before)
@@ -31,7 +31,13 @@ you clear before re-importing.
 
 Push changes to the `main` branch; GitHub Pages republishes automatically.
 If you change any file cached by the service worker, also bump `VERSION` in
-`sw.js` so installed copies refresh their cache.
+`sw.js` so installed copies refresh their cache. The app checks for a new
+service worker whenever it returns to the foreground; when one activates, open
+windows refresh themselves to the new build.
+
+If a Home Screen app seems stuck on an old build, swipe it away in the app
+switcher (force close) and reopen it. The build number is shown in **Settings**
+under your name (for example, `build 3`).
 
 ## Hosting
 

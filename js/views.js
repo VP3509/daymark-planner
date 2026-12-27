@@ -191,6 +191,7 @@
           <div class="profile-name">${esc(name)}</div>
           <div class="profile-sub">Personal space</div>
         </div>
+        <button type="button" class="icon-btn" data-action="open-reminders" aria-label="Calendar reminders" title="Apple Calendar reminders">${icon('bell')}</button>
         <button type="button" class="icon-btn" data-action="open-settings" aria-label="Open settings">${icon('settings')}</button>
       </div>
     </div>`;
@@ -205,6 +206,7 @@
       </a>
       <div class="mobile-bar-actions">
         <button type="button" class="icon-btn icon-btn--soft" data-action="open-palette" aria-label="Search">${icon('search')}</button>
+        <button type="button" class="icon-btn icon-btn--soft" data-action="open-reminders" aria-label="Calendar reminders">${icon('bell')}</button>
         <button type="button" class="avatar" data-action="open-settings" aria-label="Open settings">${esc(initial)}</button>
       </div>`;
   };

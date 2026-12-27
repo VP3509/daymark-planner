@@ -2,7 +2,7 @@
    Daymark — service worker (offline app shell for iOS/Android/desktop)
    Bump VERSION whenever you change any cached file.
    ============================================================ */
-const VERSION = 'daymark-v2';
+const VERSION = 'daymark-v3';
 const FONT_CACHE = 'daymark-fonts-v1';
 
 const CORE = [
@@ -53,13 +53,26 @@ self.addEventListener('install', event => {
 });
 
 self.addEventListener('activate', event => {
-  event.waitUntil(
-    caches.keys()
-      .then(keys => Promise.all(
-        keys.filter(key => key !== VERSION && key !== FONT_CACHE).map(key => caches.delete(key))
-      ))
-      .then(() => self.clients.claim())
-  );
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    const stale = keys.filter(key => key !== VERSION && key !== FONT_CACHE);
+    const upgraded = stale.some(key => key.startsWith('daymark-'));
+    await Promise.all(stale.map(key => caches.delete(key)));
+    await self.clients.claim();
+    if (!upgraded) return;
+    /* A new version replaced an older cache: refresh open windows so they load
+       the newly cached CSS/JS immediately instead of waiting for another launch. */
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    windows.forEach(client => {
+      try { client.postMessage({ type: 'DAYMARK_UPDATED', version: VERSION }); } catch (err) { /* ignore */ }
+      try {
+        if (typeof client.navigate === 'function' && !client.url.startsWith('blob:')) {
+          /* Fire and forget: never hold the activate event open waiting for the reload. */
+          client.navigate(client.url).catch(() => {});
+        }
+      } catch (err) { /* older browsers fall back to the next launch */ }
+    });
+  })());
 });
 
 function putInCache(request, response) {

@@ -23,6 +23,7 @@
   const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const isOtherIOSBrowser = /CriOS|FxiOS|EdgiOS|OPiOS/i.test(navigator.userAgent);
   const INSTALL_TIP_KEY = 'daymark.install-tip.v1';
+  const APP_BUILD = '3';
   const REMINDER_PREFS_KEY = 'daymark.reminders.v1';
   const DEFAULT_REMINDER_PREFS = { range: '7', summaryTime: '08:00', leadMinutes: 10, includeSummary: true, includeTimed: true };
   let reminderFileUrl = null;
@@ -78,7 +79,22 @@
   }
   function registerServiceWorker() {
     if (!('serviceWorker' in navigator) || !/^https?:$/.test(window.location.protocol)) return;
-    const register = () => navigator.serviceWorker.register('./sw.js').catch(() => { /* offline support is optional */ });
+    const hadController = !!navigator.serviceWorker.controller;
+    let refreshing = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      /* A newer service worker took over after an update: load the new app shell. */
+      if (!hadController || refreshing) return;
+      refreshing = true;
+      window.location.reload();
+    });
+    const register = () => navigator.serviceWorker.register('./sw.js').then(reg => {
+      const checkForUpdate = () => {
+        if (document.visibilityState === 'hidden') return;
+        try { reg.update().catch(() => { /* stay on the cached version offline */ }); } catch (err) { /* ignore */ }
+      };
+      document.addEventListener('visibilitychange', checkForUpdate);
+      window.addEventListener('pageshow', checkForUpdate);
+    }).catch(() => { /* offline support is optional */ });
     if (document.readyState === 'complete') register();
     else window.addEventListener('load', register);
   }
@@ -618,7 +634,7 @@
             <span class="avatar" aria-hidden="true">${esc(initial)}</span>
             <div class="settings-profile-meta">
               <strong>${esc(name || 'Your space')}</strong>
-              <span>Personal planner · saved locally</span>
+              <span>Personal planner · saved locally · build ${APP_BUILD}</span>
             </div>
           </div>
           <div class="field">
