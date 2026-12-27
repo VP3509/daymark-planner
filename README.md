@@ -12,6 +12,21 @@ Daymark runs full screen and works offline after the first load. All planner dat
 (tasks, events, habits, journal, focus log) is stored locally on the device using
 `localStorage` — there is no account or cloud sync.
 
+## Task reminders
+
+Open **Settings → Reminders → Set up** to create an Apple Calendar (`.ics`) file.
+It can include:
+
+- a daily summary notification at a chosen time listing that day's pending tasks
+- a reminder before or at each timed task (default: 10 minutes before)
+
+Download the `.ics` file on the iPhone, open it (Files → Downloads if needed), and
+tap **Add All**. Apple Calendar then delivers the alerts, even when Daymark is closed.
+After changing tasks, create and import a fresh file to update the events.
+Daymark can't remove entries from Apple Calendar automatically — delete old
+Daymark events you no longer need, or keep a dedicated "Daymark" calendar that
+you clear before re-importing.
+
 ## Updating the app
 
 Push changes to the `main` branch; GitHub Pages republishes automatically.

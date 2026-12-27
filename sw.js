@@ -2,7 +2,7 @@
    Daymark — service worker (offline app shell for iOS/Android/desktop)
    Bump VERSION whenever you change any cached file.
    ============================================================ */
-const VERSION = 'daymark-v1';
+const VERSION = 'daymark-v2';
 const FONT_CACHE = 'daymark-fonts-v1';
 
 const CORE = [

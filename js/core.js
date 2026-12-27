@@ -486,6 +486,150 @@
     return null;
   }
 
+  /* ---------- Apple Calendar / iCalendar reminders ---------- */
+  function icsEscape(value) {
+    return String(value == null ? '' : value)
+      .replace(/\\/g, '\\\\')
+      .replace(/\r\n|\r|\n/g, '\\n')
+      .replace(/;/g, '\\;')
+      .replace(/,/g, '\\,');
+  }
+  function icsFold(line) {
+    const encoder = new TextEncoder();
+    const text = String(line);
+    const parts = [];
+    let current = '';
+    let bytes = 0;
+    for (const ch of text) {
+      const size = encoder.encode(ch).length;
+      if (current && bytes + size > 75) {
+        parts.push(current);
+        current = ' ' + ch;
+        bytes = 1 + size;
+      } else {
+        current += ch;
+        bytes += size;
+      }
+    }
+    parts.push(current);
+    return parts.join('\r\n');
+  }
+  function icsStamp(date) {
+    return `${date.getUTCFullYear()}${pad2(date.getUTCMonth() + 1)}${pad2(date.getUTCDate())}T${pad2(date.getUTCHours())}${pad2(date.getUTCMinutes())}${pad2(date.getUTCSeconds())}Z`;
+  }
+  function icsDateTime(key, hhmm) {
+    const d = parseKey(key);
+    const mins = toMinutes(hhmm);
+    d.setHours(Math.floor(mins / 60), mins % 60, 0, 0);
+    return d;
+  }
+  function isClockTime(value) { return /^([01]\d|2[0-3]):[0-5]\d$/.test(String(value || '')); }
+  function icsUidPart(value) { return String(value || 'item').replace(/[^A-Za-z0-9._-]/g, '-'); }
+
+  function buildCalendarReminders(opts) {
+    const o = opts || {};
+    const now = o.now instanceof Date ? o.now : new Date();
+    const nowMs = now.getTime();
+    const todayK = dateKey(now);
+    const range = ['today', '7', '30', 'all'].includes(o.range) ? o.range : '7';
+    const rangeLabels = { today: 'Today', '7': 'Next 7 days', '30': 'Next 30 days', all: 'All upcoming' };
+    const summaryTime = isClockTime(o.summaryTime) ? o.summaryTime : '08:00';
+    const leadMinutes = [0, 5, 10, 15, 30].includes(Number(o.leadMinutes)) ? Number(o.leadMinutes) : 10;
+    const includeSummary = o.includeSummary !== false;
+    const includeTimed = o.includeTimed !== false;
+    const dayCount = range === 'today' ? 1 : range === '30' ? 30 : 7;
+    const lastKey = range === 'all' ? null : offsetKey(todayK, dayCount - 1);
+    const pending = state.tasks.filter(t => t && !t.done && isValidKey(t.date) && t.date >= todayK && (lastKey === null || t.date <= lastKey));
+    const byDay = new Map();
+    pending.forEach(t => {
+      if (!byDay.has(t.date)) byDay.set(t.date, []);
+      byDay.get(t.date).push(t);
+    });
+    const days = [...byDay.keys()].sort();
+    const events = [];
+    let summaryCount = 0, timedCount = 0, skippedPastTimed = 0, skippedTodaySummary = false;
+    const dtstamp = icsStamp(now);
+    const sequence = Math.max(1, Math.floor(nowMs / 1000) % 2147483000);
+
+    if (includeSummary) {
+      for (const key of days) {
+        const start = icsDateTime(key, summaryTime);
+        if (start.getTime() <= nowMs) { if (key === todayK) skippedTodaySummary = true; continue; }
+        const list = byDay.get(key).slice().sort((a, b) => {
+          const at = isClockTime(a.time) ? toMinutes(a.time) : 24 * 60;
+          const bt = isClockTime(b.time) ? toMinutes(b.time) : 24 * 60;
+          return at - bt || String(a.title).localeCompare(String(b.title));
+        });
+        const d = parseKey(key);
+        const dayLabel = `${fmtFullDate(d)}, ${d.getFullYear()}`;
+        const title = key === todayK
+          ? `Today's tasks (${list.length}) · Daymark`
+          : `Tasks for ${DAYS_SHORT[d.getDay()]}, ${fmtMonthDay(key)} (${list.length}) · Daymark`;
+        const descLines = [key === todayK ? `Today's tasks — ${dayLabel}` : `Tasks for ${dayLabel}`, ''];
+        list.forEach(t => {
+          let line = `• ${String(t.title || '').trim()}`;
+          if (isClockTime(t.time)) line += ` — ${fmtTime(t.time)}`;
+          descLines.push(line);
+        });
+        descLines.push('', 'Open Daymark to see notes and mark tasks done.');
+        const description = descLines.join('\n');
+        events.push({
+          type: 'summary', uid: `daymark-day-${key}@daymark.local`, title, description,
+          alarmDescription: `${title}\n${description}`, start,
+          end: new Date(start.getTime() + 10 * 60000), trigger: 'PT0S'
+        });
+        summaryCount++;
+      }
+    }
+
+    if (includeTimed) {
+      for (const key of days) {
+        for (const t of byDay.get(key)) {
+          if (!isClockTime(t.time)) continue;
+          const start = icsDateTime(key, t.time);
+          if (start.getTime() <= nowMs) { skippedPastTimed++; continue; }
+          const end = new Date(start.getTime() + 15 * 60000);
+          const leadMs = leadMinutes * 60000;
+          const trigger = leadMinutes > 0 && start.getTime() - leadMs > nowMs + 30000 ? `-PT${leadMinutes}M` : 'PT0S';
+          const cat = CATEGORIES[t.cat] ? CATEGORIES[t.cat].label : '';
+          const prio = PRIORITIES[t.priority] ? `${PRIORITIES[t.priority].label} priority` : '';
+          const meta = [cat, prio, 'Daymark task'].filter(Boolean).join(' · ');
+          const lines = [];
+          if (t.notes && String(t.notes).trim()) lines.push(String(t.notes).trim(), '');
+          lines.push(meta, `Due ${fmtFullDate(parseKey(key))} at ${fmtTime(t.time)}`);
+          const description = lines.join('\n');
+          const title = String(t.title || 'Task').trim();
+          events.push({
+            type: 'task', uid: `daymark-task-${icsUidPart(t.id)}@daymark.local`, title, description,
+            alarmDescription: `${title}\nDaymark reminder · ${fmtTime(t.time)}`, start, end, trigger
+          });
+          timedCount++;
+        }
+      }
+    }
+
+    events.sort((a, b) => a.start.getTime() - b.start.getTime() || a.title.localeCompare(b.title));
+    const lines = [
+      'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Daymark//Everyday Planner//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
+      'X-WR-CALNAME:Daymark Reminders', 'X-WR-CALDESC:Task reminders exported from Daymark'
+    ];
+    events.forEach(ev => {
+      lines.push(
+        'BEGIN:VEVENT', `UID:${ev.uid}`, `DTSTAMP:${dtstamp}`, `LAST-MODIFIED:${dtstamp}`, `SEQUENCE:${sequence}`,
+        `DTSTART:${icsStamp(ev.start)}`, `DTEND:${icsStamp(ev.end)}`,
+        `SUMMARY:${icsEscape(ev.title)}`, `DESCRIPTION:${icsEscape(ev.description)}`, 'CATEGORIES:Daymark', 'TRANSP:TRANSPARENT', 'STATUS:CONFIRMED',
+        'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${icsEscape(ev.alarmDescription)}`, `TRIGGER:${ev.trigger}`, 'END:VALARM',
+        'END:VEVENT'
+      );
+    });
+    lines.push('END:VCALENDAR');
+    const ics = lines.map(icsFold).join('\r\n') + '\r\n';
+    return {
+      ics, fileName: `daymark-reminders-${todayK}.ics`, range, rangeLabel: rangeLabels[range],
+      eventCount: events.length, summaryCount, timedCount, skippedPastTimed, skippedTodaySummary, summaryTime, leadMinutes
+    };
+  }
+
   window.Daymark = {
     icon, STORAGE_KEY, CATEGORIES, CATEGORY_KEYS, PRIORITIES, MOODS, HABIT_COLORS, HABIT_ICONS,
     PROMPTS, NUDGES, VIEW_META, VIEW_ORDER,
@@ -495,6 +639,7 @@
     uid, clamp, esc, plural, truncate, catMeta, habitColorMeta, moodMeta, promptForDate,
     defaultUI, seedState, normalizeState, loadState, saveState, resetState, getState, setState,
     tasksForDate, eventsForDate, sortedEvents, sortedTasks, orderedDayTasks,
-    dailyProgress, flowNote, habitStreak, habitBestStreak, habitWeekCount, weeklyHabitBars, habitConsistency, nextUp
+    dailyProgress, flowNote, habitStreak, habitBestStreak, habitWeekCount, weeklyHabitBars, habitConsistency, nextUp,
+    buildCalendarReminders
   };
 })();

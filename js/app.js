@@ -23,6 +23,9 @@
   const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const isOtherIOSBrowser = /CriOS|FxiOS|EdgiOS|OPiOS/i.test(navigator.userAgent);
   const INSTALL_TIP_KEY = 'daymark.install-tip.v1';
+  const REMINDER_PREFS_KEY = 'daymark.reminders.v1';
+  const DEFAULT_REMINDER_PREFS = { range: '7', summaryTime: '08:00', leadMinutes: 10, includeSummary: true, includeTimed: true };
+  let reminderFileUrl = null;
 
   function isStandalone() {
     return window.navigator.standalone === true || (!!window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
@@ -210,6 +213,7 @@
      ============================================================ */
   function openModal(html) {
     const root = document.getElementById('modalRoot');
+    releaseReminderFileUrl();
     lastFocus = document.activeElement;
     root.innerHTML = html;
     modalOpen = true;
@@ -224,6 +228,7 @@
   function closeModal(restoreFocus) {
     const root = document.getElementById('modalRoot');
     if (!root || !modalOpen) return;
+    releaseReminderFileUrl();
     root.innerHTML = '';
     modalOpen = false;
     if (!palette) document.body.classList.remove('modal-open');
@@ -416,6 +421,174 @@
     openModal(html);
   }
 
+  /* ============================================================
+     Apple Calendar reminders (.ics export)
+     ============================================================ */
+  function loadReminderPrefs() {
+    const prefs = { ...DEFAULT_REMINDER_PREFS };
+    try {
+      const raw = JSON.parse(window.localStorage.getItem(REMINDER_PREFS_KEY) || 'null');
+      if (raw && typeof raw === 'object') {
+        if (['today', '7', '30', 'all'].includes(raw.range)) prefs.range = raw.range;
+        if (/^([01]\d|2[0-3]):[0-5]\d$/.test(String(raw.summaryTime || ''))) prefs.summaryTime = raw.summaryTime;
+        if ([0, 5, 10, 15, 30].includes(Number(raw.leadMinutes))) prefs.leadMinutes = Number(raw.leadMinutes);
+        if (typeof raw.includeSummary === 'boolean') prefs.includeSummary = raw.includeSummary;
+        if (typeof raw.includeTimed === 'boolean') prefs.includeTimed = raw.includeTimed;
+      }
+    } catch (err) { /* use defaults */ }
+    return prefs;
+  }
+  function saveReminderPrefs(prefs) {
+    try { window.localStorage.setItem(REMINDER_PREFS_KEY, JSON.stringify(prefs)); } catch (err) { /* storage may be unavailable */ }
+  }
+  function reminderPrefsFromForm(form) {
+    const fd = new FormData(form);
+    const range = ['today', '7', '30', 'all'].includes(String(fd.get('range'))) ? String(fd.get('range')) : '7';
+    const summaryTime = /^([01]\d|2[0-3]):[0-5]\d$/.test(String(fd.get('summaryTime') || '')) ? String(fd.get('summaryTime')) : '08:00';
+    const leadMinutes = [0, 5, 10, 15, 30].includes(Number(fd.get('leadMinutes'))) ? Number(fd.get('leadMinutes')) : 10;
+    const includeSummary = !!(form.elements.includeSummary && form.elements.includeSummary.checked);
+    const includeTimed = !!(form.elements.includeTimed && form.elements.includeTimed.checked);
+    return { range, summaryTime, leadMinutes, includeSummary, includeTimed };
+  }
+  function releaseReminderFileUrl() {
+    if (!reminderFileUrl) return;
+    try { URL.revokeObjectURL(reminderFileUrl); } catch (err) { /* ignore */ }
+    reminderFileUrl = null;
+  }
+  function updateRemindersPreview() {
+    const form = document.querySelector('#modalRoot form[data-form="reminders-form"]');
+    const el = document.getElementById('remindersPreview');
+    if (!form || !el) return;
+    const prefs = reminderPrefsFromForm(form);
+    el.classList.remove('is-warn');
+    if (!prefs.includeSummary && !prefs.includeTimed) {
+      el.textContent = 'Choose the daily summary, timed task reminders, or both.';
+      el.classList.add('is-warn');
+      return;
+    }
+    const res = D.buildCalendarReminders(prefs);
+    const parts = [];
+    if (res.eventCount) {
+      const bits = [];
+      if (prefs.includeSummary && res.summaryCount) bits.push(D.plural(res.summaryCount, 'daily summary', 'daily summaries'));
+      if (prefs.includeTimed && res.timedCount) bits.push(D.plural(res.timedCount, 'timed reminder'));
+      parts.push(`Ready to add ${bits.join(' + ')} for ${res.rangeLabel.toLowerCase()}.`);
+    } else {
+      parts.push('No upcoming reminders in this range yet.');
+    }
+    if (prefs.includeSummary && res.skippedTodaySummary) parts.push(`Today’s ${D.fmtTime(prefs.summaryTime)} summary has already passed, so today’s summary is skipped.`);
+    if (prefs.includeTimed && res.skippedPastTimed) parts.push(`${D.plural(res.skippedPastTimed, 'timed task')} that already passed will be skipped.`);
+    if (!res.eventCount) parts.push('Try a wider range, add a task, or pick a later summary time for today.');
+    el.textContent = parts.join(' ');
+    if (!res.eventCount) el.classList.add('is-warn');
+  }
+
+  function openRemindersModal() {
+    const prefs = loadReminderPrefs();
+    const ranges = [['today', 'Today only'], ['7', 'Next 7 days'], ['30', 'Next 30 days'], ['all', 'All upcoming tasks']];
+    const leads = [[0, 'At task time'], [5, '5 minutes before'], [10, '10 minutes before'], [15, '15 minutes before'], [30, '30 minutes before']];
+    const html = `<div class="modal-backdrop" data-modal-backdrop>
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" tabindex="-1">
+        ${modalHead('bell', 'Apple Calendar', 'Reminders that ring', 'Daymark hands your tasks to Apple Calendar, and Calendar sends the alerts — even when Daymark is closed.')}
+        <form data-form="reminders-form" novalidate>
+          <div class="form-grid">
+            <div class="field field--full">
+              <label class="field-label" for="reminderRange">Which tasks?</label>
+              <select class="select" id="reminderRange" name="range">${ranges.map(([v, l]) => `<option value="${v}" ${prefs.range === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
+            </div>
+            <div class="field">
+              <label class="field-label" for="reminderSummaryTime">Daily summary time</label>
+              <input class="input" id="reminderSummaryTime" name="summaryTime" type="time" value="${esc(prefs.summaryTime)}">
+            </div>
+            <div class="field">
+              <label class="field-label" for="reminderLead">Timed task reminder</label>
+              <select class="select" id="reminderLead" name="leadMinutes">${leads.map(([v, l]) => `<option value="${v}" ${Number(prefs.leadMinutes) === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
+            </div>
+            <div class="field field--full">
+              <span class="field-label">Include</span>
+              <div class="chip-options" role="group" aria-label="Reminder types">
+                <label class="chip-radio"><input type="checkbox" name="includeSummary" value="1" ${prefs.includeSummary ? 'checked' : ''}><span>${icon('calendar')} Daily summary</span></label>
+                <label class="chip-radio"><input type="checkbox" name="includeTimed" value="1" ${prefs.includeTimed ? 'checked' : ''}><span>${icon('clock')} Timed tasks</span></label>
+              </div>
+            </div>
+          </div>
+          <p class="reminders-preview" id="remindersPreview" role="status"></p>
+          <p class="form-error" role="alert" hidden></p>
+          <div class="reminders-result" id="remindersResult" hidden></div>
+          <div class="modal-actions">
+            <button type="button" class="btn btn-ghost" data-action="open-settings">Back</button>
+            <span class="spacer"></span>
+            <button type="submit" class="btn btn-primary">${icon('calendar')} Create calendar file</button>
+          </div>
+          <p class="reminders-footnote">Apple Calendar isn’t synced with Daymark. After tasks change, create and import a fresh file, and delete any old Daymark events you no longer need. Tip: import into a dedicated “Daymark” calendar so it’s easy to clear.</p>
+        </form>
+      </div>
+    </div>`;
+    openModal(html);
+    const form = document.querySelector('#modalRoot form[data-form="reminders-form"]');
+    if (form) {
+      form.addEventListener('input', updateRemindersPreview);
+      form.addEventListener('change', updateRemindersPreview);
+      updateRemindersPreview();
+    }
+  }
+
+  function submitRemindersForm(form) {
+    const prefs = reminderPrefsFromForm(form);
+    if (!prefs.includeSummary && !prefs.includeTimed) {
+      formError(form, 'Choose the daily summary, timed task reminders, or both.');
+      return;
+    }
+    const res = D.buildCalendarReminders(prefs);
+    if (!res.eventCount) {
+      let message = 'No upcoming reminders in this range yet.';
+      if (prefs.includeSummary && res.skippedTodaySummary) message += ` Today’s ${D.fmtTime(prefs.summaryTime)} summary has already passed.`;
+      if (prefs.includeTimed && res.skippedPastTimed) message += ` ${D.plural(res.skippedPastTimed, 'timed task')} already passed.`;
+      message += ' Try a wider range, add a task, or pick a later summary time for today.';
+      formError(form, message);
+      return;
+    }
+    formError(form, '');
+    saveReminderPrefs(prefs);
+    releaseReminderFileUrl();
+    const blob = new Blob([res.ics], { type: 'text/calendar;charset=utf-8' });
+    reminderFileUrl = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = reminderFileUrl;
+    a.download = res.fileName;
+    a.rel = 'noopener';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    const resultEl = form.querySelector('#remindersResult');
+    if (resultEl) {
+      const bits = [];
+      if (prefs.includeSummary && res.summaryCount) bits.push(D.plural(res.summaryCount, 'daily summary', 'daily summaries'));
+      if (prefs.includeTimed && res.timedCount) bits.push(D.plural(res.timedCount, 'timed task reminder'));
+      const notes = [];
+      if (prefs.includeSummary && res.skippedTodaySummary) notes.push(`Today’s ${D.fmtTime(prefs.summaryTime)} summary has already passed, so today’s summary is skipped.`);
+      if (prefs.includeTimed && res.skippedPastTimed) notes.push(`${D.plural(res.skippedPastTimed, 'timed task')} that already passed ${res.skippedPastTimed === 1 ? 'was' : 'were'} skipped.`);
+      resultEl.hidden = false;
+      resultEl.innerHTML = `<div class="reminders-result-head">
+          <span class="reminders-result-ico">${icon('check')}</span>
+          <div class="reminders-result-copy">
+            <strong>Calendar file ready</strong>
+            <span>${esc(bits.join(' + '))} for ${esc(res.rangeLabel.toLowerCase())}.</span>
+          </div>
+          <a class="btn btn-soft btn-sm" href="${reminderFileUrl}" download="${esc(res.fileName)}">${icon('download')} Download</a>
+        </div>
+        ${notes.length ? `<p class="reminders-result-note">${esc(notes.join(' '))}</p>` : ''}
+        <ol class="reminders-steps">
+          <li><strong>Open the file.</strong> If Calendar didn’t open, open <strong>Files → Downloads</strong> and tap <code>${esc(res.fileName)}</code>.</li>
+          <li><strong>Tap “Add All”.</strong> Apple Calendar adds the events and their alerts.</li>
+          <li><strong>Allow Calendar alerts</strong> in iPhone Settings → Notifications → Calendar if you don’t see them.</li>
+        </ol>
+        <p class="reminders-result-note">Daymark reuses the same event IDs, so matching entries update when you re-import. Entries for tasks removed or completed earlier can remain in Calendar — delete them, or keep a dedicated “Daymark” calendar you clear before importing.</p>`;
+      resultEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+    showToast('Calendar file ready — open it to add alerts.');
+  }
+
   /* ---------- Settings modal ---------- */
   function openSettingsModal() {
     const s = S();
@@ -453,6 +626,11 @@
             <input class="input" id="settingsName" name="name" type="text" maxlength="40" placeholder="Your first name" value="${esc(name)}" autocomplete="off">
           </div>
           ${installBlock}
+          <div class="settings-section-label">Reminders</div>
+          <div class="settings-row">
+            <div class="settings-row-copy"><strong>Apple Calendar alerts</strong><span>Get a daily task summary and reminders for timed tasks — even when Daymark is closed.</span></div>
+            <button type="button" class="btn btn-soft btn-sm" data-action="open-reminders">Set up</button>
+          </div>
           <div class="settings-section-label">Your data</div>
           <div class="settings-row">
             <div class="settings-row-copy"><strong>Sample planner</strong><span>Reset tasks, events, habits and reflections to the original sample set. Your name stays.</span></div>
@@ -501,7 +679,8 @@
     const quick = [
       { icon: 'plus', title: 'Add a task', sub: 'Capture something small', terms: 'add new task todo', action: { type: 'new-task' } },
       { icon: 'calendar', title: 'Add an event', sub: 'Make room on the calendar', terms: 'add new event calendar plan', action: { type: 'new-event' } },
-      { icon: 'habit', title: 'New habit', sub: 'Plant a tiny ritual', terms: 'add new habit ritual', action: { type: 'new-habit' } }
+      { icon: 'habit', title: 'New habit', sub: 'Plant a tiny ritual', terms: 'add new habit ritual', action: { type: 'new-habit' } },
+      { icon: 'bell', title: 'Calendar reminders', sub: 'Send tasks to Apple Calendar', terms: 'notify notification alert reminder calendar ics', action: { type: 'open-reminders' } }
     ];
     quick.forEach(item => { if (matches(item.title + ' ' + item.sub + ' ' + item.terms)) items.push({ group: 'Quick actions', icon: item.icon, title: item.title, sub: item.sub, action: item.action }); });
     if (!q) return items;
@@ -601,6 +780,7 @@
     if (action.type === 'new-task') { openTaskModal(null, { date: todayKey() }); return; }
     if (action.type === 'new-event') { openEventModal(null, { date: (s.ui.view === 'schedule' && s.ui.selectedDate) || todayKey() }); return; }
     if (action.type === 'new-habit') { openHabitModal(null); return; }
+    if (action.type === 'open-reminders') { openRemindersModal(); return; }
     if (action.type === 'edit-task') { openTaskModal(action.id); return; }
     if (action.type === 'edit-event') { openEventModal(action.id); return; }
     if (action.type === 'edit-habit') { openHabitModal(action.id); return; }
@@ -652,6 +832,7 @@
       case 'close-modal': closeModal(); break;
       case 'dismiss-install-tip': dismissInstallTip(); break;
       case 'open-settings': openSettingsModal(); break;
+      case 'open-reminders': openRemindersModal(); break;
       case 'mini-prev': s.ui.miniMonth = D.shiftMonth(s.ui.miniMonth || D.dateKey(new Date(new Date().getFullYear(), new Date().getMonth(), 1)), -1); renderAll(true); break;
       case 'mini-next': s.ui.miniMonth = D.shiftMonth(s.ui.miniMonth || D.dateKey(new Date(new Date().getFullYear(), new Date().getMonth(), 1)), 1); renderAll(true); break;
       case 'mini-day': {
@@ -995,6 +1176,7 @@
       case 'event-form': submitEventForm(form); break;
       case 'habit-form': submitHabitForm(form); break;
       case 'settings-form': submitSettingsForm(form); break;
+      case 'reminders-form': submitRemindersForm(form); break;
       default: break;
     }
   });
